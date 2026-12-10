@@ -5,6 +5,8 @@ from PyQt6.QtWidgets import (
     QTableWidgetItem, QHeaderView, QMessageBox
 )
 from database.db_manager import DBManager
+from services.csv_exporter import CSVExportService
+
 
 class StudentPerformanceApp(QMainWindow):
     def __init__(self):
@@ -15,11 +17,7 @@ class StudentPerformanceApp(QMainWindow):
         try:
             self.db = DBManager()
         except Exception as e:
-            QMessageBox.critical(
-                self, 
-                "Критический сбой БД", 
-                f"Не удалось инициализировать базу данных:\n{e}"
-            )
+            QMessageBox.critical(self, "Критический сбой БД", f"Не удалось инициализировать БД:\n{e}")
             sys.exit(1)
 
         central = QWidget()
@@ -31,13 +29,18 @@ class StudentPerformanceApp(QMainWindow):
         self.btn_refresh = QPushButton("🔄 Обновить ведомость")
         self.btn_refresh.clicked.connect(self.load_data)
         top_panel.addWidget(self.btn_refresh)
+
+        self.btn_export = QPushButton("📄 Экспорт в CSV")
+        self.btn_export.clicked.connect(self.export_csv)
+        top_panel.addWidget(self.btn_export)
+
         top_panel.addStretch()
         layout.addLayout(top_panel)
 
         # Таблица
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels([
-            "№ зачетки", "ФИО студента", "Группа", 
+            "№ зачетки", "ФИО студента", "Группа",
             "Дисциплина", "Оценка", "Форма контроля"
         ])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -57,14 +60,18 @@ class StudentPerformanceApp(QMainWindow):
                 self.table.setItem(row_idx, 3, QTableWidgetItem(r["discipline_name"]))
                 self.table.setItem(row_idx, 4, QTableWidgetItem(str(r["grade"])))
                 self.table.setItem(row_idx, 5, QTableWidgetItem(r["exam_type"]))
-            
             self.statusBar().showMessage(f"Данные успешно загружены из БД. Всего записей: {len(records)}")
         except Exception as e:
-            QMessageBox.critical(
-                self, 
-                "Ошибка выполнения запроса", 
-                f"Сбой при считывании данных:\n{e}"
-            )
+            QMessageBox.critical(self, "Ошибка выполнения запроса", f"Сбой при считывании данных:\n{e}")
+
+    def export_csv(self):
+        try:
+            records = self.db.fetch_all_grades()
+            saved_path = CSVExportService.export_grades_to_csv(records)
+            QMessageBox.information(self, "Экспорт завершен", f"Ведомость успешно выгружена в файл: {saved_path}")
+        except Exception as e:
+            QMessageBox.critical(self, "Ошибка экспорта", f"Не удалось сохранить CSV:\n{e}")
+
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
